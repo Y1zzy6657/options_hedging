@@ -1,0 +1,110 @@
+# Option Pricing and Delta Hedging
+
+Black-Scholes, binomial-tree and Monte Carlo pricers plus an implied-volatility solver, written from scratch, then used on simulations and real SPY data to answer one question: **after you sell an option and delta-hedge it, what exactly are you being paid for?**
+
+Three findings:
+
+1. **After hedging, PnL depends only on volatility.** Selling at 20% implied vol earns +1.00 on average when realised vol is 15% and loses −0.99 when it is 25%: exactly Vega × the vol gap (19.92 × 0.05 = 0.996).
+2. **Hedging error shrinks like 1/√N.** Going from 63 to 1,008 rebalances (16×) cuts the PnL standard deviation from 0.44 to 0.11 (4×). With a cost of 0.01 per share, the best frequency is about 16 rebalances a day.
+3. **Selling volatility on SPY looks very profitable, but the result hinges on the pricing assumption.** Over 203 months (2010–2026), pricing at VIX gives 82% winning months and a strongly left-skewed distribution (skew −1.7). Because VIX sits above at-the-money implied vol, scaling the pricing vol by 0.85 makes the average profit essentially disappear.
+
+The full write-up, with every derivation, is in Chinese: [README.zh-CN.md](README.zh-CN.md).
+
+## Run
+
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+.venv/bin/python -m pytest                       # 28 tests, ~1 s
+.venv/bin/python experiments/step1_pricing.py    # step 1 checkpoints
+.venv/bin/python experiments/step2_smile.py      # step 2, downloads the SPY option chain
+.venv/bin/python experiments/step3_hedging.py    # step 3, ~1 min
+.venv/bin/python experiments/step4_replay.py     # step 4, downloads SPY and VIX daily bars
+```
+
+Steps 2 and 4 cache what they download in `data/`; add `--offline` to read only the cache. Downloaded market data is not committed.
+
+| File | Contents |
+|---|---|
+| `bs.py` | `bs_price`, `bs_greeks` |
+| `trees.py` | `crr_price`, European and American |
+| `mc.py` | `mc_price`, returns (price, standard error) |
+| `iv.py` | `implied_vol`: Newton's method with a bisection fallback |
+| `hedge.py` | `delta_hedge`: terminal PnL per path |
+| `experiments/` | one script per step; each asserts against reference values |
+| `tests/` | pytest checks |
+
+## Step 1: three pricing methods
+
+Parameters $S=K=100,\ T=1,\ r=0.05,\ \sigma=0.2$. Every value matches the reference: call/put 10.4506 / 5.5735, put–call parity exact, all five Greeks within $10^{-6}$ of central finite differences. The binomial tree converges as $1/N$ (10.2534 → 10.4306 → 10.4486 for $N$ = 10, 100, 1000), Monte Carlo as $1/\sqrt n$ (10.4697 ± 0.0147 with one million paths). The American put is worth 0.516 more than the European one; the American call equals the European call, since early exercise never pays without dividends.
+
+![Convergence](figures/step1_convergence.png)
+
+## Step 2: implied volatility and the SPY smile
+
+The solver recovers $\sigma$ from 192 price grids (strikes 20–300, vols 5–200%, maturities one week to two years) without an exception; deep out-of-the-money prices with no information left return NaN. One bug worth noting: a convergence test on the *price* error fails for deep OTM options, whose price is ~$10^{-12}$; testing the step in $\sigma$ fixes it.
+
+On an intraday SPY chain (2026-12-04, four expiries), using OTM options only and forwards backed out from put–call parity:
+
+| Expiry | Days | ATM IV | Slope $b$ | Curvature $c$ | $R^2$ | IV points per 1% lower strike |
+|---|---|---|---|---|---|---|
+| 2026-12-11 | 7 | 17.32% | −0.182 | 0.042 | 0.998 | 1.30 |
+| 2026-12-18 | 14 | 17.25% | −0.227 | 0.070 | 0.997 | 1.15 |
+| 2027-01-15 | 42 | 16.28% | −0.254 | 0.094 | 0.998 | 0.75 |
+| 2027-03-19 | 105 | 16.88% | −0.282 | 0.072 | 0.997 | 0.53 |
+
+Fit: $\sigma_{imp} = a + b\,m + c\,m^2$ with $m=\ln(K/F)/\sqrt{T}$. Shorter expiries are steeper per strike; in $m$ the slopes are close but not identical. Against yfinance's `impliedVolatility` column the median absolute difference is 1.6 vol points, likely from different forward and rate inputs.
+
+![SPY smile](figures/step2_smile.png)
+
+## Step 3: delta-hedging simulation
+
+Short one ATM call, $S_0=K=100$, $T=0.25$, $r=0$, priced at $\sigma_{imp}=0.2$ (premium 3.988, Vega 19.92), 5,000 paths per run.
+
+**Realised vol varies, daily hedging:** mean PnL +1.001 / +0.005 / −0.993 for $\sigma_{real}$ = 0.15 / 0.20 / 0.25. The reason:
+
+$$\text{PnL}=\tfrac12\int_0^T\Gamma_tS_t^2\,(\sigma_{imp}^2-\sigma_{real}^2)\,dt\;\approx\;\mathcal V\,(\sigma_{imp}-\sigma_{real})$$
+
+**Hedge frequency varies, realised = implied:** PnL standard deviation 1.855, 0.915, 0.439, 0.220, 0.110 for $N$ = 3, 13, 63, 252, 1008; the log–log slope is −0.485 (theory −0.5), matching $\sqrt{\pi/4}\,\mathcal V\sigma/\sqrt N$ for large $N$.
+
+**With transaction costs,** total shares traded grow like $\sqrt N$, so the optimum of "mean − λ·std" is $N^*\approx\lambda b/(c\kappa)$: about 16 rebalances a day at 0.01 per share and λ = 1. Unexpectedly, hedging far more often makes the standard deviation rise again, because the cost itself is random: paths that linger near the strike rebalance more and pay more.
+
+![Costs](figures/step3_cost.png)
+
+## Step 4: SPY replay, 2010–2026
+
+Each month, sell a 30-day ATM call at the close, priced at VIX/100, delta-hedge daily at the close, settle at expiry. PnL is in % of the entry price, no costs.
+
+| Metric | Value |
+|---|---|
+| Winning months | 82.3% (167 / 203) |
+| Monthly mean / median | +0.370% / +0.409% |
+| Std / skew | 0.571% / −1.66 |
+| Best / worst month | +1.95% / −2.87% (March 2020) |
+| VIX vs. realised vol, mean | 18.55% vs. 14.77% |
+
+Monthly PnL correlates 0.89 with $\mathcal V\times(\text{VIX}-\text{realised vol})$. Crash months lose less than that line predicts, because once the price runs away from the strike, Gamma vanishes.
+
+**How far to trust it:** not far. VIX is built from the whole smile, including expensive OTM puts, so it overstates ATM implied vol. Scaling the pricing vol:
+
+| Pricing vol | Winning months | Monthly mean | t-stat |
+|---|---|---|---|
+| 1.00 × VIX | 82.3% | +0.370% | 9.2 |
+| 0.90 × VIX | 71.9% | +0.166% | 4.4 |
+| 0.85 × VIX | 65.0% | +0.064% | 1.7 |
+| 0.80 × VIX | 56.2% | −0.037% | −1.0 |
+
+The break-even factor is 0.818; on 2026-12-03 the ratio of SPY ATM IV to VIX was about 0.83. What survives is the direction (implied usually exceeds realised) and the shape (left skew), not the size. Other limits: a single strike understates crash risk, no costs or spreads, close-only hedging.
+
+![Replay](figures/step4_replay.png)
+
+## Four derivations (in the Chinese write-up)
+
+1. Put–call parity from a no-arbitrage argument.
+2. Why Theta and Gamma have opposite signs: $\Theta+\tfrac12\sigma^2S^2\Gamma+rS\Delta-rV=0$ ("Theta is the rent on Gamma").
+3. Why hedging error scales as $1/\sqrt N$.
+4. Why SPY has a volatility skew: spot–vol correlation, jumps, and demand for downside protection.
+
+## Next
+
+Step 5, quoting options as a market maker with Delta and Vega inventory: see [ROADMAP.md](ROADMAP.md).

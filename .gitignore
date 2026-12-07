@@ -1,0 +1,12 @@
+# Environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Third-party market data (yfinance downloads): commit the scripts, not the data
+data/spy_chain_*.csv
+data/spy_chain_*.json
+data/spy_vix_daily.csv
