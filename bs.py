@@ -18,16 +18,29 @@ def _check_kind(kind):
         raise ValueError(f"kind 只能是 'call' 或 'put'，收到 {kind!r}")
 
 
+def _inputs(S, K, T, r, sigma):
+    args = [np.asarray(x, dtype=float) for x in (S, K, T, r, sigma)]
+    for name, x in zip(("S", "K", "T", "r", "sigma"), args):
+        if not np.isfinite(x).all():
+            raise ValueError(f"{name} must be finite")
+        if name in ("S", "K") and np.any(x <= 0):
+            raise ValueError(f"{name} must be positive")
+        if name in ("T", "sigma") and np.any(x < 0):
+            raise ValueError(f"{name} must be nonnegative")
+    return args
+
+
 def bs_price(S, K, T, r, sigma, kind="call"):
     """欧式期权价格。T 以年为单位，sigma 为年化波动率。
 
     T = 0 时返回内在价值。
     """
     _check_kind(kind)
-    S, K, T, r, sigma = np.broadcast_arrays(*(np.asarray(x, dtype=float) for x in (S, K, T, r, sigma)))
-    intrinsic = np.maximum(S - K, 0.0) if kind == "call" else np.maximum(K - S, 0.0)
+    S, K, T, r, sigma = _inputs(S, K, T, r, sigma)
+    strike = np.where(T == 0, K, K * np.exp(-r * T))
+    limit = np.maximum(S - strike if kind == "call" else strike - S, 0.0)
     alive = (T > 0) & (sigma > 0)
-    # 在已到期的位置用占位值避免除以 0，最后再用内在价值覆盖
+    # 在已到期的位置用占位值避免除以 0，最后再用确定性价格覆盖
     T_safe = np.where(alive, T, 1.0)
     sig_safe = np.where(alive, sigma, 1.0)
     d1, d2 = _d1_d2(S, K, T_safe, r, sig_safe)
@@ -36,7 +49,7 @@ def bs_price(S, K, T, r, sigma, kind="call"):
         price = S * norm.cdf(d1) - K * disc * norm.cdf(d2)
     else:
         price = K * disc * norm.cdf(-d2) - S * norm.cdf(-d1)
-    out = np.where(alive, price, intrinsic)
+    out = np.where(alive, price, limit)
     return float(out) if out.ndim == 0 else out
 
 

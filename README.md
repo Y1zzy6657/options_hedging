@@ -111,3 +111,5 @@ The break-even factor is 0.818; on 2026-12-03 the ratio of SPY ATM IV to VIX was
 Step 5, quoting options as a market maker with Delta and Vega inventory: see [ROADMAP.md](ROADMAP.md).
 
 Step 4 inference concerns mean PnL per entry as a percentage of spot. Adjacent trades overlap 54 times (up to 3 days), lag-one correlation 0.135. Bartlett Newey–West t at lags 3/6/12 is 8.29/8.31/8.05. The 95% percentile interval is [0.283%, 0.458%] from 10,000 circular bootstrap samples (seed 42, uniform six-month blocks with replacement, truncated to 203 months). This measures sampling uncertainty conditional on the proxy price.
+
+BS requires finite inputs, positive spot and strike, nonnegative maturity and volatility. At expiry use intrinsic value. With zero volatility discount the strike before taking the payoff.
