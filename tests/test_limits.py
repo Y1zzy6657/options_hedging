@@ -54,3 +54,12 @@ def test_iv_bracket_and_residual():
         iv, err = implied_vol(price, *args, kind, return_residual=True)
         assert abs(err) < 1e-12
         assert abs(iv - .05) < (1e-4 if kind == "put" else 1e-8)
+
+
+def test_zero_rate_cost_is_turnover():
+    from hedge import delta_hedge
+    args = dict(sigma_imp=.2, sigma_real=.2, n_rebalance=504, n_paths=100, seed=4)
+    gross, detail = delta_hedge(**args, return_details=True)
+    for cost in [.01, .05]:
+        net = delta_hedge(**args, cost_per_share=cost)
+        np.testing.assert_allclose(net, gross - cost*detail["shares_traded"], rtol=0, atol=1e-11)

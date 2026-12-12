@@ -5,7 +5,7 @@ Black-Scholes, binomial-tree and Monte Carlo pricers plus an implied-volatility 
 Three findings:
 
 1. **The volatility gap explains mean hedged PnL in this simulation.** Selling at 20% implied vol earns +1.00 on average when realised vol is 15% and loses −0.99 when it is 25%: close to Vega × the vol gap (19.92 × 0.05 = 0.996).
-2. **Hedging error shrinks like 1/√N.** Going from 63 to 1,008 rebalances (16×) cuts the PnL standard deviation from 0.44 to 0.11 (4×). With a cost of 0.01 per share, the best frequency is about 16 rebalances a day.
+2. **Hedging error shrinks like 1/√N.** Going from 63 to 1,008 rebalances (16×) cuts the PnL standard deviation from 0.44 to 0.11 (4×). With a cost of 0.01 per share, seed-wise grid optima span 12–18 rebalances per day at λ = 1.
 3. **Selling volatility on SPY looks very profitable, but the result hinges on the pricing assumption.** Over 203 months (2010–2026), pricing at VIX gives 82% winning months and a strongly left-skewed distribution (skew −1.7). Because VIX often sits above at-the-money implied vol, scaling the pricing vol by 0.85 makes the average profit essentially disappear.
 
 The full write-up, with every derivation, is in Chinese: [README.zh-CN.md](README.zh-CN.md).
@@ -15,10 +15,10 @@ The full write-up, with every derivation, is in Chinese: [README.zh-CN.md](READM
 ```bash
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python -m pytest                       # 50 tests
+.venv/bin/python -m pytest                       # 51 tests
 .venv/bin/python experiments/step1_pricing.py    # step 1 checkpoints
 .venv/bin/python experiments/step2_smile.py      # step 2, downloads the SPY option chain
-.venv/bin/python experiments/step3_hedging.py    # step 3, ~1 min
+.venv/bin/python experiments/step3_hedging.py    # step 3, multi-seed scan
 .venv/bin/python experiments/step4_replay.py     # step 4, downloads SPY and VIX daily bars
 ```
 
@@ -67,7 +67,18 @@ $$\text{PnL}=\tfrac12\int_0^T\Gamma_tS_t^2\,(\sigma_{imp}^2-\sigma_{real}^2)\,dt
 
 **Hedge frequency varies, realised = implied:** PnL standard deviation 1.855, 0.915, 0.439, 0.220, 0.110 for $N$ = 3, 13, 63, 252, 1008; the log–log slope is −0.485 (theory −0.5), matching $\sqrt{\pi/4}\,\mathcal V\sigma/\sqrt N$ for large $N$.
 
-**With transaction costs,** total shares traded grow like $\sqrt N$, so the optimum of "mean − λ·std" is $N^*\approx\lambda b/(c\kappa)$: about 16 rebalances a day at 0.01 per share and λ = 1. Unexpectedly, hedging far more often makes the standard deviation rise again, because the cost itself is random: paths that linger near the strike rebalance more and pay more.
+**With transaction costs,** total shares traded grow like $\sqrt N$, so the optimum of "mean − λ·std" is $N^*\approx\lambda b/(c\kappa)$: a scaling approximation. Unexpectedly, hedging far more often makes the standard deviation rise again, because the cost itself is random: paths that linger near the strike rebalance more and pay more.
+
+Seeds 1–5 each use 20,000 paths per frequency, with spacing 126 between 504 and 2016. The predefined range spans seed-wise grid maximizers (ties go to smaller N). It measures seed sensitivity only. [All objective means, across-seed sample SDs and win counts](data/step3_objectives.csv).
+
+| Cost | λ | N range | N × wins |
+|---|---|---|---|
+| 0.01 | 0.5 | 504–630 | 504×4, 630×1 |
+| 0.01 | 1.0 | 756–1134 | 756×1, 882×2, 1008×1, 1134×1 |
+| 0.01 | 2.0 | 1260–1764 | 1260×3, 1512×1, 1764×1 |
+| 0.05 | 0.5 | 126–126 | 126×5 |
+| 0.05 | 1.0 | 126–252 | 126×2, 252×3 |
+| 0.05 | 2.0 | 252–252 | 252×5 |
 
 ![Costs](figures/step3_cost.png)
 

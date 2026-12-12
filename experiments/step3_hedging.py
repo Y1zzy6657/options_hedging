@@ -85,16 +85,30 @@ save(fig, "step3_expB.png")
 
 # ------------------------------------------------------------ 扩展：交易成本
 print("\n== 扩展：加入交易成本，找最优对冲频率 ==")
-N_GRID = [3, 6, 13, 21, 32, 63, 126, 252, 504, 1008, 2016, 4032, 8064, 16128]
+N_GRID = [3, 6, 13, 21, 32, 63, 126, 252, *range(504, 2017, 126), 4032, 8064, 16128]
 COSTS = (0.01, 0.05)
 LAMBDAS = (0.5, 1.0, 2.0)
+# Predefined range: min/max of the five seed-wise argmaxes (ties to smaller N).
 rows = []
-for n in N_GRID:
-    for cost in COSTS:
-        pnl, det = delta_hedge(SIGMA_IMP, SIGMA_IMP, n, n_paths=20000, cost_per_share=cost, return_details=True)
-        rows.append({"N": n, "cost": cost, "mean": pnl.mean(), "std": pnl.std(ddof=1),
-                     "shares": det["shares_traded"].mean()})
-res = pd.DataFrame(rows)
+for seed in range(1, 6):
+    for n in N_GRID:
+        # At r=0 the same path pays c times total turnover, including liquidation.
+        gross, det = delta_hedge(SIGMA_IMP, SIGMA_IMP, n, n_paths=20000,
+                                 seed=seed, return_details=True)
+        for cost in COSTS:
+            pnl = gross - cost * det["shares_traded"]
+            for lam in LAMBDAS:
+                rows.append(dict(seed=seed, N=n, cost=cost, risk=lam, mean=pnl.mean(),
+                                 std=pnl.std(ddof=1), shares=det["shares_traded"].mean(),
+                                 objective=pnl.mean() - lam * pnl.std(ddof=1)))
+    print("seed", seed, flush=True)
+runs = pd.DataFrame(rows)
+winners = runs.loc[runs.groupby(["seed", "cost", "risk"]).objective.idxmax()]
+print(winners.groupby(["cost", "risk"]).N.value_counts())
+summary = runs.groupby(["cost", "risk", "N"]).objective.agg(["mean", "std"])
+summary["wins"] = winners.groupby(["cost", "risk", "N"]).size().reindex(summary.index, fill_value=0)
+summary.to_csv(DATA_DIR / "step3_objectives.csv")
+res = runs[runs.risk == 1].groupby(["N", "cost"], as_index=False)[["mean", "std", "shares"]].mean()
 res.to_csv(DATA_DIR / "step3_cost_grid.csv", index=False)
 
 # 总成交股数 ≈ a + kappa * sqrt(N)：每次调仓的股数 ∝ Gamma × 这一步的股价变动 ∝ 1/sqrt(N)，一共 N 次
@@ -137,7 +151,8 @@ for cost, color in zip(COSTS, (BLUE, ORANGE)):
     ax2.plot(sub["N"], obj, color=color, marker="o", ms=4, label=f"每股成本 {cost:.2f}")
     n_best = best[(cost, 1.0)]
     ax2.plot([n_best], [obj.max()], marker="o", ms=11, mfc="none", mec=color, mew=2, lw=0)
-    ax2.annotate(f"最优 N = {n_best}\n约每天 {n_best / 63:.0f} 次", (n_best, obj.max()), textcoords="offset points",
+    wins = winners[(winners.cost == cost) & (winners.risk == 1)].N
+    ax2.annotate(f"种子最优范围\nN={wins.min()}–{wins.max()}", (n_best, obj.max()), textcoords="offset points",
                  xytext=(0, -34), ha="center", fontsize=9, color=INK)
 ax2.set_xscale("log")
 ax2.set_ylim(-2.2, 0.1)
