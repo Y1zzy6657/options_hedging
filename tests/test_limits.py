@@ -42,3 +42,15 @@ def test_tree_inputs(name, x, error):
     args[name] = x
     with pytest.raises(error, match=name):
         crr_price(**args)
+
+
+def test_iv_bracket_and_residual():
+    from iv import implied_vol
+    assert np.isnan(implied_vol(5, 100, 100, 1, np.nan))
+    assert np.isnan(implied_vol(99, 100, 100, .001, 0))
+    for kind in ("call", "put"):
+        args = (100, 120, .25, .02)
+        price = bs_price(*args, .05, kind)
+        iv, err = implied_vol(price, *args, kind, return_residual=True)
+        assert abs(err) < 1e-12
+        assert abs(iv - .05) < (1e-4 if kind == "put" else 1e-8)

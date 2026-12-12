@@ -117,3 +117,5 @@ BS requires finite inputs, positive spot and strike, nonnegative maturity and vo
 At expiry or zero volatility compare spot with discounted strike. Call Delta is 0/½/1 below/at/above it, put Delta subtracts one. Gamma is zero except at the kink (NaN). Vega uses the right derivative. Theta is NaN at expiry and at the kink. Rho is zero at expiry and undefined (NaN) at a pre-expiry kink.
 
 CRR requires an integer N ≥ 1, finite rate and strictly positive finite S, K, T and σ.
+
+IV inversion brackets the time value, checks the volatility step or bracket width and reprices within tolerance. Use `return_residual=True` to append the signed error. With tiny Vega the quoted price can lose volatility information.
