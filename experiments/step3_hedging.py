@@ -49,7 +49,7 @@ for (sigma_real, pnl), color in zip(pnl_A.items(), (BLUE, ORANGE, AQUA)):
 ax.legend(loc="upper left", title="隐含波动率固定 20%，虚线是均值", title_fontsize=9, alignment="left")
 ax.set_xlabel("对冲后的最终盈亏（权利金 3.99）")
 ax.set_ylabel("路径数（共 5000 条）")
-ax.set_title("实验 A：对冲之后，赚亏只取决于隐含波动率和真实波动率谁高")
+ax.set_title("实验 A：无成本、零漂移下，波动率差影响平均盈亏")
 save(fig, "step3_expA.png")
 
 # ------------------------------------------------------------ 实验 B

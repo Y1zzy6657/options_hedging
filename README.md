@@ -4,7 +4,7 @@ Black-Scholes, binomial-tree and Monte Carlo pricers plus an implied-volatility 
 
 Three findings:
 
-1. **After hedging, PnL depends only on volatility.** Selling at 20% implied vol earns +1.00 on average when realised vol is 15% and loses −0.99 when it is 25%: exactly Vega × the vol gap (19.92 × 0.05 = 0.996).
+1. **The volatility gap explains mean hedged PnL in this simulation.** Selling at 20% implied vol earns +1.00 on average when realised vol is 15% and loses −0.99 when it is 25%: close to Vega × the vol gap (19.92 × 0.05 = 0.996).
 2. **Hedging error shrinks like 1/√N.** Going from 63 to 1,008 rebalances (16×) cuts the PnL standard deviation from 0.44 to 0.11 (4×). With a cost of 0.01 per share, the best frequency is about 16 rebalances a day.
 3. **Selling volatility on SPY looks very profitable, but the result hinges on the pricing assumption.** Over 203 months (2010–2026), pricing at VIX gives 82% winning months and a strongly left-skewed distribution (skew −1.7). Because VIX often sits above at-the-money implied vol, scaling the pricing vol by 0.85 makes the average profit essentially disappear.
 
@@ -61,9 +61,9 @@ Fit: $\sigma_{imp} = a + b\,m + c\,m^2$ with $m=\ln(K/F)/\sqrt{T}$. Shorter expi
 
 Short one ATM call, $S_0=K=100$, $T=0.25$, $r=0$, priced at $\sigma_{imp}=0.2$ (premium 3.988, Vega 19.92), 5,000 paths per run.
 
-**Realised vol varies, daily hedging:** mean PnL +1.001 / +0.005 / −0.993 for $\sigma_{real}$ = 0.15 / 0.20 / 0.25. The reason:
+**Realised vol varies, daily hedging:** mean PnL +1.001 / +0.005 / −0.993 for $\sigma_{real}$ = 0.15 / 0.20 / 0.25. For a self-financing hedge without costs under GBM with μ = r, the discounted stock is a martingale. Thus $E[e^{-rT}\mathrm{PnL}_T]=D$ and $E[\mathrm{PnL}_T]=e^{rT}D$, where $D=C(\sigma_{imp})-C(\sigma_{real})$. Vega times the volatility gap approximates D to first order. Individual paths depend on Gamma exposure and discrete hedge errors. The integral below assumes continuous hedging at r = 0.
 
-$$\text{PnL}=\tfrac12\int_0^T\Gamma_tS_t^2\,(\sigma_{imp}^2-\sigma_{real}^2)\,dt\;\approx\;\mathcal V\,(\sigma_{imp}-\sigma_{real})$$
+$$\text{PnL}=\tfrac12\int_0^T\Gamma_tS_t^2\,(\sigma_{imp}^2-\sigma_{real}^2)\,dt$$
 
 **Hedge frequency varies, realised = implied:** PnL standard deviation 1.855, 0.915, 0.439, 0.220, 0.110 for $N$ = 3, 13, 63, 252, 1008; the log–log slope is −0.485 (theory −0.5), matching $\sqrt{\pi/4}\,\mathcal V\sigma/\sqrt N$ for large $N$.
 
