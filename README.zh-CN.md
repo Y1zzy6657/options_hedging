@@ -15,7 +15,7 @@
 ```bash
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python -m pytest                       # 28 个自检，约 1 秒
+.venv/bin/python -m pytest                       # 50 个自检
 .venv/bin/python experiments/step1_pricing.py    # 第 1 步检查点
 .venv/bin/python experiments/step2_smile.py      # 第 2 步，联网拉 SPY 期权链
 .venv/bin/python experiments/step3_hedging.py    # 第 3 步，约 1 分钟
@@ -308,3 +308,5 @@ CRR 要求整数 N ≥ 1，利率有限，S、K、T、σ 均有限且为正。
 IV 按时间价值包根，检查波动率步长或区间宽度，并要求回代价格误差不超过容差。`return_residual=True` 附带有符号误差。Vega 极小时价格精度会限制可恢复的波动率精度。
 
 VIX 覆盖 SPX 多个行权价，可能偏离 SPY 平值 IV。按复权收盘价定行权价、对冲和结算相当于使用分红再投资的总收益资产。真实 SPY 期权以除息价格为基础，分红影响远期和 Delta。假设观察收盘价后可按同价即时成交。快照中有效 SPY 缺 VIX 的天数为 0。保留 SPY 日历，开仓缺 VIX 跳过该笔，动态对冲缺值仅沿用上次 VIX。
+
+第 2 步剔除倒挂报价，利率获取失败即停止。盘中中间价与盘后最近成交价近似来自不同快照。

@@ -64,8 +64,10 @@ def fetch_snapshot():
     spot = float(ticker.history(period="1d", interval="1m")["Close"].iloc[-1])
     try:
         r = float(yf.Ticker("^IRX").history(period="5d")["Close"].iloc[-1]) / 100.0   # 13 周国库券
-    except Exception:
-        r = 0.04
+    except Exception as exc:
+        raise RuntimeError("Cannot fetch ^IRX") from exc
+    if not np.isfinite(r):
+        raise ValueError("Nonfinite ^IRX")
     fridays = [e for e in ticker.options if pd.Timestamp(e).day_of_week == 4]
     days = np.array([(pd.Timestamp(e, tz="UTC") - now).days for e in fridays])
     chosen = []
@@ -104,6 +106,9 @@ def build_smiles(chain, meta):
     chain["lastTradeDate"] = pd.to_datetime(chain["lastTradeDate"], utc=True)
     spot, r = meta["spot"], meta["r"]
 
+    if not np.isfinite(r):
+        raise ValueError("Nonfinite snapshot rate")
+    chain = chain.loc[~(chain["ask"] < chain["bid"])]
     quoted = (chain["bid"] > 0) & (chain["ask"] > 0)
     if quoted.mean() > 0.5:
         mode = "mid"

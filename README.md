@@ -15,7 +15,7 @@ The full write-up, with every derivation, is in Chinese: [README.zh-CN.md](READM
 ```bash
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python -m pytest                       # 28 tests, ~1 s
+.venv/bin/python -m pytest                       # 50 tests
 .venv/bin/python experiments/step1_pricing.py    # step 1 checkpoints
 .venv/bin/python experiments/step2_smile.py      # step 2, downloads the SPY option chain
 .venv/bin/python experiments/step3_hedging.py    # step 3, ~1 min
@@ -31,7 +31,7 @@ Steps 2 and 4 cache what they download in `data/`; add `--offline` to read only 
 | `mc.py` | `mc_price`, returns (price, standard error) |
 | `iv.py` | `implied_vol`: Newton's method with a bisection fallback |
 | `hedge.py` | `delta_hedge`: terminal PnL per path |
-| `experiments/` | one script per step; each asserts against reference values |
+| `experiments/` | one script per step, with reference assertions in steps 1–3 |
 | `tests/` | pytest checks |
 
 ## Step 1: three pricing methods
@@ -121,3 +121,5 @@ CRR requires an integer N ≥ 1, finite rate and strictly positive finite S, K, 
 IV inversion brackets the time value, checks the volatility step or bracket width and reprices within tolerance. Use `return_residual=True` to append the signed error. With tiny Vega the quoted price can lose volatility information.
 
 The proxy spans SPX strikes and can differ from SPY ATM IV. Adjusted closes define strikes, hedges and settlement on a synthetic total-return asset. Actual SPY options reference ex-dividend prices, so dividends change forwards and Delta. Same-close fills assume immediate execution. The snapshot has zero SPY days missing VIX. Keep all SPY dates, skip entries without VIX and carry the latest VIX for live hedges only.
+
+Step 2 rejects crossed quotes and stops on rate failure. The intraday midpoint snapshot and the after-hours last-trade approximation are separate samples.
