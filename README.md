@@ -113,3 +113,5 @@ Step 5, quoting options as a market maker with Delta and Vega inventory: see [RO
 Step 4 inference concerns mean PnL per entry as a percentage of spot. Adjacent trades overlap 54 times (up to 3 days), lag-one correlation 0.135. Bartlett Newey–West t at lags 3/6/12 is 8.29/8.31/8.05. The 95% percentile interval is [0.283%, 0.458%] from 10,000 circular bootstrap samples (seed 42, uniform six-month blocks with replacement, truncated to 203 months). This measures sampling uncertainty conditional on the proxy price.
 
 BS requires finite inputs, positive spot and strike, nonnegative maturity and volatility. At expiry use intrinsic value. With zero volatility discount the strike before taking the payoff.
+
+At expiry or zero volatility compare spot with discounted strike. Call Delta is 0/½/1 below/at/above it, put Delta subtracts one. Gamma is zero except at the kink (NaN). Vega uses the right derivative. Theta is NaN at expiry and at the kink. Rho is zero at expiry and undefined (NaN) at a pre-expiry kink.

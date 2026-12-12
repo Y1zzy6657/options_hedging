@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from bs import bs_price
+from bs import bs_price, bs_delta, bs_greeks, bs_vega
 
 
 @pytest.mark.parametrize("kind,sign", [("call", 1), ("put", -1)])
@@ -12,9 +12,21 @@ def test_deterministic(kind, sign):
                                np.maximum(sign*(s-100*np.exp(-.05*t)), 0))
 
 
-@pytest.mark.parametrize("i,x", enumerate([0, -1, -1, np.nan, -.2]))
+@pytest.mark.parametrize("i,x", list(enumerate([0, -1, -1, np.nan, -.2])))
 def test_invalid(i, x):
     args = [100, 100, 1, 0, .2]
     args[i] = x
     with pytest.raises(ValueError):
         bs_price(*args)
+
+
+@pytest.mark.parametrize("kind,offset", [("call", 0), ("put", -1)])
+def test_boundary_greeks(kind, offset):
+    args = ([90, 100, 110], 100, 0, .05, .2, kind)
+    g = bs_greeks(*args)
+    for delta in [bs_delta(*args), g["delta"]]:
+        np.testing.assert_equal(delta, np.array([0, .5, 1]) + offset)
+    np.testing.assert_equal(g["gamma"], [0, np.nan, 0])
+    assert np.isnan(g["theta"]).all()
+    assert np.all(g["rho"] == 0)
+    assert bs_vega(100, 100, 1, 0, 0) == pytest.approx(100/np.sqrt(2*np.pi))
