@@ -6,7 +6,7 @@ Three findings:
 
 1. **After hedging, PnL depends only on volatility.** Selling at 20% implied vol earns +1.00 on average when realised vol is 15% and loses −0.99 when it is 25%: exactly Vega × the vol gap (19.92 × 0.05 = 0.996).
 2. **Hedging error shrinks like 1/√N.** Going from 63 to 1,008 rebalances (16×) cuts the PnL standard deviation from 0.44 to 0.11 (4×). With a cost of 0.01 per share, the best frequency is about 16 rebalances a day.
-3. **Selling volatility on SPY looks very profitable, but the result hinges on the pricing assumption.** Over 203 months (2010–2026), pricing at VIX gives 82% winning months and a strongly left-skewed distribution (skew −1.7). Because VIX sits above at-the-money implied vol, scaling the pricing vol by 0.85 makes the average profit essentially disappear.
+3. **Selling volatility on SPY looks very profitable, but the result hinges on the pricing assumption.** Over 203 months (2010–2026), pricing at VIX gives 82% winning months and a strongly left-skewed distribution (skew −1.7). Because VIX often sits above at-the-money implied vol, scaling the pricing vol by 0.85 makes the average profit essentially disappear.
 
 The full write-up, with every derivation, is in Chinese: [README.zh-CN.md](README.zh-CN.md).
 
@@ -85,7 +85,7 @@ Each month, sell a 30-day ATM call at the close, priced at VIX/100, delta-hedge 
 
 Monthly PnL correlates 0.89 with $\mathcal V\times(\text{VIX}-\text{realised vol})$. Crash months lose less than that line predicts, because once the price runs away from the strike, Gamma vanishes.
 
-**How far to trust it:** not far. VIX is built from the whole smile, including expensive OTM puts, so it overstates ATM implied vol. Scaling the pricing vol:
+**How far to trust it:** not far. VIX is built from the whole smile, including expensive OTM puts, so it can overstate ATM implied vol. Scaling the pricing vol:
 
 | Pricing vol | Winning months | Monthly mean | NW(6) t (IID) |
 |---|---|---|---|
@@ -119,3 +119,5 @@ At expiry or zero volatility compare spot with discounted strike. Call Delta is 
 CRR requires an integer N ≥ 1, finite rate and strictly positive finite S, K, T and σ.
 
 IV inversion brackets the time value, checks the volatility step or bracket width and reprices within tolerance. Use `return_residual=True` to append the signed error. With tiny Vega the quoted price can lose volatility information.
+
+The proxy spans SPX strikes and can differ from SPY ATM IV. Adjusted closes define strikes, hedges and settlement on a synthetic total-return asset. Actual SPY options reference ex-dividend prices, so dividends change forwards and Delta. Same-close fills assume immediate execution. The snapshot has zero SPY days missing VIX. Keep all SPY dates, skip entries without VIX and carry the latest VIX for live hedges only.

@@ -23,3 +23,15 @@ def test_hac(replay_module, phi):
     ci = replay_module.block_ci(x[:203])
     np.testing.assert_array_equal(ci, replay_module.block_ci(x[:203]))
     assert ci[0] < x[:203].mean() < ci[1]
+
+
+def test_missing_vix_keeps_spy(replay_module, tmp_path, monkeypatch):
+    import pandas as pd
+    monkeypatch.setattr(replay_module, "DATA_DIR", tmp_path)
+    dates = pd.bdate_range("2010-01-04", periods=30)
+    df = pd.DataFrame(dict(spy=100., irx=0., vix=20.), index=dates)
+    df.loc[dates[2], "vix"] = np.nan
+    df.to_csv(tmp_path/"spy_vix_daily.csv", index_label="date")
+    loaded = replay_module.load_data(True)
+    assert loaded.index.equals(dates)
+    assert replay_module.replay(loaded, True).equals(replay_module.replay(df))

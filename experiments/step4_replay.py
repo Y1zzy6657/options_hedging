@@ -41,7 +41,9 @@ def load_data(offline):
         print(f"  数据已缓存：data/{path.name}")
     df = pd.read_csv(path, index_col="date", parse_dates=True)
     df["irx"] = df["irx"].ffill()
-    return df.dropna(subset=["spy", "vix"]).loc["2009-12-15":]
+    df = df.dropna(subset=["spy"]).loc["2009-12-15":]
+    print("有 SPY 无 VIX 的交易日", df.vix.isna().sum())
+    return df
 
 
 def replay(df, live_vol=False, vol_scale=1.0):
@@ -59,6 +61,10 @@ def replay(df, live_vol=False, vol_scale=1.0):
             break                                   # 这一笔还没到期，不算
         expiry = dates[dates <= target][-1]
         window = df.loc[entry:expiry]
+        if pd.isna(window.vix.iloc[0]):
+            continue  # no entry quote: do not shift the entry forward
+        if live_vol:
+            window = window.assign(vix=window.vix.ffill())
         T0 = (expiry - entry).days / 365.0
         S0 = window["spy"].iloc[0]
         sigma = vol_scale * window["vix"].iloc[0] / 100.0
