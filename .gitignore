@@ -10,3 +10,9 @@ __pycache__/
 data/spy_chain_*.csv
 data/spy_chain_*.json
 data/spy_vix_daily.csv
+
+# local review notes (kept out of the repository)
+SECOND_AUDIT.md
+AUDIT.md
+FIX_REPORT.md
+一页纸总结.md
