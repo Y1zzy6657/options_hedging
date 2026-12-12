@@ -115,3 +115,5 @@ Step 4 inference concerns mean PnL per entry as a percentage of spot. Adjacent t
 BS requires finite inputs, positive spot and strike, nonnegative maturity and volatility. At expiry use intrinsic value. With zero volatility discount the strike before taking the payoff.
 
 At expiry or zero volatility compare spot with discounted strike. Call Delta is 0/½/1 below/at/above it, put Delta subtracts one. Gamma is zero except at the kink (NaN). Vega uses the right derivative. Theta is NaN at expiry and at the kink. Rho is zero at expiry and undefined (NaN) at a pre-expiry kink.
+
+CRR requires an integer N ≥ 1, finite rate and strictly positive finite S, K, T and σ.

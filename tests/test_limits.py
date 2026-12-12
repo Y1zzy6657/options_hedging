@@ -30,3 +30,15 @@ def test_boundary_greeks(kind, offset):
     assert np.isnan(g["theta"]).all()
     assert np.all(g["rho"] == 0)
     assert bs_vega(100, 100, 1, 0, 0) == pytest.approx(100/np.sqrt(2*np.pi))
+
+
+@pytest.mark.parametrize("name,x,error", [
+    ("N", 0, ValueError), ("N", True, TypeError), ("N", 1.2, TypeError),
+    ("T", 0, ValueError), ("sigma", 0, ValueError), ("r", np.nan, ValueError),
+])
+def test_tree_inputs(name, x, error):
+    from trees import crr_price
+    args = dict(S=100, K=100, T=1, r=0, sigma=.2, N=5)
+    args[name] = x
+    with pytest.raises(error, match=name):
+        crr_price(**args)

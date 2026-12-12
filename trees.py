@@ -10,6 +10,13 @@ def crr_price(S, K, T, r, sigma, N, kind="call", american=False):
     """
     if kind not in ("call", "put"):
         raise ValueError(f"kind 只能是 'call' 或 'put'，收到 {kind!r}")
+    if isinstance(N, bool) or not isinstance(N, (int, np.integer)):
+        raise TypeError("N must be an integer")
+    if N < 1:
+        raise ValueError("N must be at least 1")
+    for name, value in dict(S=S, K=K, T=T, r=r, sigma=sigma).items():
+        if not np.isfinite(value) or (name != "r" and value <= 0):
+            raise ValueError(f"{name} must be finite" + ("" if name == "r" else " and positive"))
     dt = T / N
     u = np.exp(sigma * np.sqrt(dt))
     d = 1.0 / u
