@@ -93,6 +93,27 @@ def replay(df, live_vol=False, vol_scale=1.0):
     return pd.DataFrame(rows).set_index("entry")
 
 
+def nw_t(values, lag=6):
+    """Bartlett HAC t for a constant, autocovariances divided by n."""
+    x = np.asarray(values, dtype=float)
+    n = len(x)
+    if not 0 <= lag < n:
+        raise ValueError("lag must be between 0 and n-1")
+    z = x - x.mean()
+    ss = z @ z + 2 * sum((1 - k / (lag + 1)) * (z[k:] @ z[:-k])
+                         for k in range(1, lag + 1))
+    return x.sum() / np.sqrt(ss)
+
+
+def block_ci(values):
+    """Circular moving blocks of six months, percentile interval."""
+    x = np.asarray(values)
+    n = len(x)
+    starts = np.random.default_rng(42).integers(n, size=(10000, (n + 5) // 6))
+    idx = ((starts[..., None] + np.arange(6)) % n).reshape(10000, -1)
+    return np.quantile(x[idx[:, :n]].mean(axis=1), [.025, .975])
+
+
 def describe(res, label):
     p = res["pnl_pct"]
     skew = ((p - p.mean()) ** 3).mean() / p.std(ddof=0) ** 3
@@ -114,8 +135,11 @@ def main():
 
     print(f"  第一笔 {res.index[0]:%Y-%m-%d}，最后一笔 {res.index[-1]:%Y-%m-%d}（到期 {res['expiry'].iloc[-1]:%Y-%m-%d}）")
     skew = describe(res, "主结果")
+    overlap = (res.expiry - res.index.to_series().shift(-1)).dt.days
+    print("重叠数、最长天数", (overlap > 0).sum(), overlap.max(), "自相关", p.autocorr())
+    print("NW", {k: float(nw_t(p, k)) for k in (3, 6, 12)}, "CI", block_ci(p))
     t_stat = p.mean() / (p.std() / np.sqrt(len(p)))
-    print(f"  均值的 t 值 {t_stat:.2f}；月度均值/标准差 × √12 = {p.mean() / p.std() * np.sqrt(12):.2f}")
+    print(f"  IID t 值 {t_stat:.2f}；月度均值/标准差 × √12 = {p.mean() / p.std() * np.sqrt(12):.2f}")
     print(f"  平均权利金 {res['premium_pct'].mean():.2f}%（占股价）；平均每月赚到权利金的 {100 * p.mean() / res['premium_pct'].mean():.1f}%")
 
     gap = res["implied"] - res["realized"]
@@ -146,7 +170,7 @@ def main():
     print("  敏感性：定价波动率 = 系数 × VIX")
     for scale in (1.0, 0.95, 0.90, 0.85, 0.80):
         q = replay(df, vol_scale=scale)["pnl_pct"]
-        print(f"    系数 {scale:.2f}: 赚钱月份 {100 * (q > 0).mean():.1f}%，均值 {q.mean():+.3f}%，t 值 {q.mean() / (q.std() / np.sqrt(len(q))):+.2f}，"
+        print(f"    系数 {scale:.2f}: 赚钱月份 {100 * (q > 0).mean():.1f}%，均值 {q.mean():+.3f}%，NW6 {nw_t(q):+.3f}，IID {q.mean() / (q.std() / np.sqrt(len(q))):+.2f}，"
               f"最差 {q.min():+.2f}%，累计 {q.sum():+.1f}%")
     lo_s, hi_s = 0.5, 1.0
     for _ in range(25):
@@ -170,7 +194,7 @@ def main():
                      arrowprops={"arrowstyle": "-", "color": INK_2, "lw": 0.8, "relpos": (1.0 if ha == "right" else 0.0, 0)})
     ax1.set_xlabel("单月盈亏（占建仓日股价的 %）")
     ax1.set_ylabel("月份数")
-    ax1.set_title(f"月度盈亏分布：{100 * (p > 0).mean():.0f}% 的月份小赚，左尾很长（偏度 {skew:+.1f}）")
+    ax1.set_title(f"NW(6) t={nw_t(p):.2f}：{100 * (p > 0).mean():.0f}% 的月份小赚，左尾很长（偏度 {skew:+.1f}）")
     ax1.legend(loc="upper left")
 
     cum = p.cumsum()

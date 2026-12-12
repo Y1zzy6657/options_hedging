@@ -87,12 +87,13 @@ Monthly PnL correlates 0.89 with $\mathcal V\times(\text{VIX}-\text{realised vol
 
 **How far to trust it:** not far. VIX is built from the whole smile, including expensive OTM puts, so it overstates ATM implied vol. Scaling the pricing vol:
 
-| Pricing vol | Winning months | Monthly mean | t-stat |
+| Pricing vol | Winning months | Monthly mean | NW(6) t (IID) |
 |---|---|---|---|
-| 1.00 × VIX | 82.3% | +0.370% | 9.2 |
-| 0.90 × VIX | 71.9% | +0.166% | 4.4 |
-| 0.85 × VIX | 65.0% | +0.064% | 1.7 |
-| 0.80 × VIX | 56.2% | −0.037% | −1.0 |
+| 1.00 × VIX | 82.3% | +0.370% | 8.31 (9.2) |
+| 0.95 × VIX | 77.8% | +0.268% | 6.22 (6.9) |
+| 0.90 × VIX | 71.9% | +0.166% | 3.95 (4.4) |
+| 0.85 × VIX | 65.0% | +0.064% | 1.55 (1.7) |
+| 0.80 × VIX | 56.2% | −0.037% | −0.89 (−1.0) |
 
 The break-even factor is 0.818; on 2026-12-03 the ratio of SPY ATM IV to VIX was about 0.83. What survives is the direction (implied usually exceeds realised) and the shape (left skew), not the size. Other limits: a single strike understates crash risk, no costs or spreads, close-only hedging.
 
@@ -108,3 +109,5 @@ The break-even factor is 0.818; on 2026-12-03 the ratio of SPY ATM IV to VIX was
 ## Next
 
 Step 5, quoting options as a market maker with Delta and Vega inventory: see [ROADMAP.md](ROADMAP.md).
+
+Step 4 inference concerns mean PnL per entry as a percentage of spot. Adjacent trades overlap 54 times (up to 3 days), lag-one correlation 0.135. Bartlett Newey–West t at lags 3/6/12 is 8.29/8.31/8.05. The 95% percentile interval is [0.283%, 0.458%] from 10,000 circular bootstrap samples (seed 42, uniform six-month blocks with replacement, truncated to 203 months). This measures sampling uncertainty conditional on the proxy price.
