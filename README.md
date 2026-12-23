@@ -10,6 +10,8 @@ Three findings:
 
 The full write-up, with every derivation, is in Chinese: [README.zh-CN.md](README.zh-CN.md).
 
+**Related experiment** — [Factor Lab](https://github.com/Y1zzy6657/factor_lab) tests whether better volatility forecasts help size a portfolio out of sample.
+
 ## Run
 
 ```bash
